@@ -15,40 +15,47 @@ class SessionData:
     leave_reason: str
 
 
+@dataclass
+class SessionDataError:
+    reason: str
+
+
 def extract_session_data(
     leave_reason_file: Path,
     mitm_log_file: Path,
     config_file: Path,
     logins_file: Path,
     container_name: str,
-) -> SessionData | None:
+) -> SessionData | SessionDataError:
     if not config_file.is_file():
         warnings.warn(f"config file does not exist or is not a file: {config_file}")
-        return
+        return SessionDataError(reason="config file does not exist or is not a file")
     if not logins_file.is_file():
         warnings.warn(f"logins file does not exist or is not a file: {logins_file}")
-        return
+        return SessionDataError(reason="logins file does not exist or is not a file")
     if not mitm_log_file.is_file():
         warnings.warn(f"mitm log file does not exist or is not a file: {mitm_log_file}")
-        return
+        return SessionDataError(reason="mitm log file does not exist or is not a file")
     if not leave_reason_file.is_file():
         warnings.warn(
             f"leave reason file does not exist or is not a file: {leave_reason_file}"
         )
-        return
+        return SessionDataError(
+            reason="leave reason file does not exist or is not a file"
+        )
 
     with logins_file.open("r") as f:
         login_line = f.readline().strip()
 
     if not login_line:
         warnings.warn("[replace] no login line")
-        return
+        return SessionDataError(reason="[replace] no login line")
 
     login_line_parts = login_line.split(";")
 
     if len(login_line_parts) < 2:
         warnings.warn("[replace] not enough login line parts")
-        return
+        return SessionDataError(reason="[replace] not enough login line parts")
 
     try:
         login_time = datetime.strptime(
@@ -56,12 +63,12 @@ def extract_session_data(
         )
     except ValueError:
         warnings.warn("[replace] login time value error")
-        return
+        return SessionDataError(reason="[replace] login time value error")
 
     ip = login_line_parts[1].strip()
     if not ip:
         warnings.warn("[replace] no ip")
-        return
+        return SessionDataError(reason="[replace] no ip")
 
     with config_file.open("r") as f:
         config = f.read().strip()
@@ -89,13 +96,13 @@ def extract_session_data(
 
     if last_command_time is None:
         warnings.warn("[replace] no last command time")
-        return
+        return SessionDataError(reason="[replace] no last command time")
 
     duration = (last_command_time - login_time).total_seconds()
 
     if duration > 300:
         warnings.warn("[replace] duration > 300")
-        return
+        return SessionDataError(reason="[replace] duration > 300")
 
     return SessionData(
         container_name=container_name,

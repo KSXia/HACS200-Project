@@ -1,6 +1,7 @@
 import argparse
 import shutil
 import sys
+import warnings
 from pathlib import Path
 
 from .analyze import analyze_csv_data
@@ -9,6 +10,7 @@ from .tar import extract_tars
 
 
 def main() -> None:
+    warnings.simplefilter("always")
 
     parser = argparse.ArgumentParser(
         prog="honeypot-data",

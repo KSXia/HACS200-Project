@@ -3,7 +3,7 @@ import warnings
 from collections import Counter
 from pathlib import Path
 
-from .extract import extract_session_data
+from .extract import SessionData, SessionDataError, extract_session_data
 
 
 class CsvError(Exception):
@@ -32,6 +32,7 @@ def extract_data_csv_from_extracted_tars(
             ["container", "ip", "config", "duration", "commands", "leave_reason"]
         )
         total_leave_reasons = Counter()
+        total_session_data_errors = Counter()
         for container in extraction_directory.iterdir():
             if not container.is_dir():
                 warnings.warn(f"Expected container to be a directory: {container}")
@@ -62,20 +63,23 @@ def extract_data_csv_from_extracted_tars(
                         container.name,
                     )
 
-                    if session_data is None:
-                        continue
+                    if isinstance(session_data, SessionData):
+                        total_leave_reasons[session_data.leave_reason] += 1
+                        writer.writerow(
+                            [
+                                session_data.container_name,
+                                session_data.ip,
+                                session_data.config,
+                                session_data.duration,
+                                session_data.num_commands,
+                                session_data.leave_reason,
+                            ]
+                        )
 
-                    total_leave_reasons[session_data.leave_reason] += 1
-
-                    writer.writerow(
-                        [
-                            session_data.container_name,
-                            session_data.ip,
-                            session_data.config,
-                            session_data.duration,
-                            session_data.num_commands,
-                            session_data.leave_reason,
-                        ]
-                    )
+                    elif isinstance(session_data, SessionDataError):
+                        total_session_data_errors[session_data.reason] += 1
+                    else:
+                        raise CsvError("unreachable")
 
     print(total_leave_reasons)
+    print(total_session_data_errors)
