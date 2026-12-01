@@ -106,10 +106,16 @@ def extract_session_data(
             return SessionDataError(reason="[replace] no close time")
         duration = (close_time - login_time).total_seconds()
     elif leave_reason == "idle timeout":
-        if close_time is None:
-            warnings.warn("[replace] no close time")
-            return SessionDataError(reason="[replace] no close time")
-        duration = (close_time - login_time).total_seconds() - 60
+        if last_command_time is None:
+            if close_time is None:
+                warnings.warn("[replace] no close time or last command time")
+                return SessionDataError(
+                    reason="[replace] no close time or last command time"
+                )
+            else:
+                duration = (close_time - login_time).total_seconds() - 60
+        else:
+            duration = (last_command_time - login_time).total_seconds()
     elif leave_reason == "session timeout":
         if last_command_time is None:
             warnings.warn("[replace] no last command time")
