@@ -78,14 +78,14 @@ def extract_session_data(
 
     commands = 0
     last_command_time = None
+    close_time = None
 
     with mitm_log_file.open("r") as f:
         for line in f:
             command = COMMAND_LINE.match(line)
-            if command or CLOSED_LINE.match(line):
-                if command:
-                    commands += count_commands(command.group(1))
-
+            closed = CLOSED_LINE.match(line)
+            if command:
+                commands += count_commands(command.group(1))
                 ts_str = line.split(" - ")[0].strip()
                 try:
                     last_command_time = datetime.strptime(
@@ -93,16 +93,30 @@ def extract_session_data(
                     )
                 except ValueError:
                     pass
+            if closed:
+                ts_str = line.split(" - ")[0].strip()
+                try:
+                    close_time = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S.%f")
+                except ValueError:
+                    pass
 
-    if last_command_time is None:
-        warnings.warn("[replace] no last command time")
-        return SessionDataError(reason="[replace] no last command time")
-
-    duration = (last_command_time - login_time).total_seconds()
+    if leave_reason == "attacker left":
+        if close_time is None:
+            warnings.warn("[replace] no close time")
+            return SessionDataError(reason="[replace] no close time")
+        duration = (close_time - login_time).total_seconds()
+    else:
+        if last_command_time is None:
+            warnings.warn("[replace] no last command time")
+            return SessionDataError(reason="[replace] no last command time")
+        duration = (last_command_time - login_time).total_seconds()
 
     if duration > 300:
         warnings.warn("[replace] duration > 300")
         return SessionDataError(reason="[replace] duration > 300")
+    if duration < 0:
+        warnings.warn("[replace] duration < 0")
+        return SessionDataError(reason="[replace] duration < 0")
 
     return SessionData(
         container_name=container_name,
